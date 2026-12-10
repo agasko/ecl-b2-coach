@@ -245,6 +245,7 @@ export function loadInitialState() {
     targetExamDate: '2027-02-13',
     comfortMode: false,
     collectedWordsSession: [],
+    isUntouchedStarter: true,
   };
   saveAppState(initial);
   return initial;

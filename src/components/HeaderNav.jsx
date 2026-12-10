@@ -21,7 +21,7 @@ export default function HeaderNav({
   ultraConnected,
   ultraModelId,
   onOpenDriveSync,
-  driveConnected,
+  authSession,
   driveSyncStatus,
   todayStats,
   targetExamDate,
@@ -32,13 +32,20 @@ export default function HeaderNav({
     return diff > 0 ? diff : 0;
   })();
 
-  const driveBtnLabel = !driveConnected
-    ? 'Drive szinkron'
+  const userFirstName =
+    authSession?.user?.givenName ||
+    (authSession?.user?.name || '').split(' ')[0] ||
+    'Fiók';
+
+  const driveBtnLabel = authSession?.isLocalPreview
+    ? 'Helyi mód'
     : driveSyncStatus === 'syncing'
-      ? 'Drive: Szinkron...'
-      : driveSyncStatus === 'error'
-        ? 'Drive: Hiba'
-        : 'Drive: Mentve';
+      ? `${userFirstName} • Szinkron...`
+      : driveSyncStatus === 'expired'
+        ? `${userFirstName} • Megújítás`
+        : driveSyncStatus === 'error'
+          ? `${userFirstName} • Hiba`
+          : `${userFirstName} • Drive ✓`;
 
   return (
     <header className="top-header">
@@ -93,9 +100,9 @@ export default function HeaderNav({
             <button
               id="btn-open-drive-sync"
               type="button"
-              className={`pill-btn ${driveConnected && driveSyncStatus !== 'error' ? 'ultra-connected' : ''}`}
+              className={`pill-btn ${!authSession?.isLocalPreview && driveSyncStatus !== 'error' && driveSyncStatus !== 'expired' ? 'ultra-connected' : ''}`}
               onClick={onOpenDriveSync}
-              title="Google Drive többkészülékes szinkronizálás és JSON mentés"
+              title="Google Fiók, automatikus Drive szinkronizálás és kilépés"
             >
               <IconCloud />
               {driveBtnLabel}

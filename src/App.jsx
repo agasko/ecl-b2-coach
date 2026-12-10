@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import AuthGateScreen from './components/AuthGateScreen';
 import CalendarDashboardView from './components/CalendarDashboardView';
 import DriveSyncModal from './components/DriveSyncModal';
 import HeaderNav from './components/HeaderNav';
@@ -9,15 +10,18 @@ import UltraAiModal from './components/UltraAiModal';
 import WordCollectorPanel from './components/WordCollectorPanel';
 import WritingExamView from './components/WritingExamView';
 import { lemmatizeWord } from './data/lexiconAndShield';
-import {
-  loadDriveSyncConfig,
-  mergeAppStates,
-  pushToDrive,
-  saveDriveSyncConfig,
-  syncWithDrive,
-} from './utils/driveSyncService';
+import { mergeAppStates } from './utils/driveSyncService';
 import { createCard, getDueQueue, getTodayKey, scheduleCardReview } from './utils/fsrsEngine';
 import { loadGeminiConfig, lookupWordInContext } from './utils/geminiService';
+import {
+  isAuthTokenExpired,
+  loadStoredAuthSession,
+  pushStateToGoogleDrive,
+  requestGoogleSignIn,
+  revokeGoogleSession,
+  saveAuthSession,
+  syncStateWithGoogleDrive,
+} from './utils/googleAuthDriveService';
 import {
   createFreshEmptyState,
   ensureDayRecord,
@@ -26,6 +30,7 @@ import {
 } from './utils/storageAndTimer';
 
 export default function App() {
+  const [authSession, setAuthSession] = useState(() => loadStoredAuthSession());
   const [state, setState] = useState(() => loadInitialState());
   const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard' | 'reading' | 'writing' | 'database'
   const [isVocabReviewing, setIsVocabReviewing] = useState(false);
@@ -39,13 +44,14 @@ export default function App() {
   const [generatedReadingSets, setGeneratedReadingSets] = useState([]);
   const [generatedWritingTasks, setGeneratedWritingTasks] = useState([]);
 
-  // Modals, Ultra AI & Google Drive Sync config
+  // Modals, Ultra AI & Google Drive Sync status
   const [showRescueModal, setShowRescueModal] = useState(false);
   const [showUltraModal, setShowUltraModal] = useState(false);
   const [showDriveModal, setShowDriveModal] = useState(false);
   const [ultraConfig, setUltraConfig] = useState(() => loadGeminiConfig());
-  const [driveConfig, setDriveConfig] = useState(() => loadDriveSyncConfig());
-  const [driveSyncStatus, setDriveSyncStatus] = useState('idle'); // 'idle' | 'syncing' | 'synced' | 'error'
+  const [driveSyncStatus, setDriveSyncStatus] = useState('idle'); // 'idle' | 'syncing' | 'synced' | 'expired' | 'error'
+  const [lastSyncedAt, setLastSyncedAt] = useState(null);
+  const [driveSyncError, setDriveSyncError] = useState('');
 
   // Floating phrase-selection collector button
   const [phrasePopup, setPhrasePopup] = useState(null);
@@ -54,6 +60,7 @@ export default function App() {
   const latestFullStateRef = useRef({ ...state, collectedWordsSession: collectedWords });
   const isDirtyForDriveRef = useRef(false);
   const syncInFlightRef = useRef(false);
+  const driveFileIdRef = useRef(null);
 
   // Active study timer heartbeat (60s idle guard)
   const lastActivityRef = useRef(Date.now());
@@ -82,63 +89,132 @@ export default function App() {
     isDirtyForDriveRef.current = true;
   }, [state, collectedWords]);
 
-  const handleSyncWithDrive = useCallback(
-    async (overrideCfg) => {
-      const cfg = overrideCfg || driveConfig;
-      if (!cfg?.webAppUrl || !cfg?.secretToken) {
-        return { ok: false, error: 'Hiányzó Google Drive Web App URL vagy jelszó.' };
+  const handleSyncWithGoogleDrive = useCallback(
+    async (overrideSession) => {
+      const sess = overrideSession || authSession;
+      if (!sess || sess.isLocalPreview) {
+        return { ok: false, error: 'Helyi előnézeti módban a Drive-szinkron nem aktív.' };
+      }
+      if (isAuthTokenExpired(sess)) {
+        setDriveSyncStatus('expired');
+        return { ok: false, error: 'A Google-munkamenet lejárt. Kattints a megújítás gombra!' };
       }
       if (syncInFlightRef.current) {
         return { ok: false, error: 'Szinkronizálás már folyamatban van.' };
       }
       syncInFlightRef.current = true;
       setDriveSyncStatus('syncing');
+      setDriveSyncError('');
       try {
-        const res = await syncWithDrive(cfg, latestFullStateRef.current);
+        const res = await syncStateWithGoogleDrive(
+          sess.accessToken,
+          latestFullStateRef.current,
+          driveFileIdRef.current
+        );
+        driveFileIdRef.current = res.fileId;
         setState(res.mergedState);
         setCollectedWords(res.mergedState.collectedWordsSession || []);
         isDirtyForDriveRef.current = false;
-        const nextCfg = { ...cfg, lastSyncedAt: res.syncedAt };
-        saveDriveSyncConfig(nextCfg);
-        setDriveConfig(nextCfg);
+        setLastSyncedAt(res.syncedAt);
         setDriveSyncStatus('synced');
-        return { ok: true, syncedAt: res.syncedAt, fileName: res.fileName };
+        return { ok: true, syncedAt: res.syncedAt };
       } catch (err) {
-        setDriveSyncStatus('error');
-        return { ok: false, error: err.message || 'Sikertelen Google Drive szinkron.' };
+        if (err?.code === 'AUTH_EXPIRED') {
+          setDriveSyncStatus('expired');
+          setDriveSyncError('A Google-munkamenet lejárt. Újítsd meg 1 kattintással!');
+        } else {
+          setDriveSyncStatus('error');
+          setDriveSyncError(err.message || 'Sikertelen Google Drive szinkronizálás.');
+        }
+        return { ok: false, error: err.message || 'Sikertelen Google Drive szinkronizálás.' };
       } finally {
         syncInFlightRef.current = false;
       }
     },
-    [driveConfig]
+    [authSession]
   );
 
-  // Initial pull & merge from Google Drive on app startup
+  // Called immediately after 1-click Google Sign-In on AuthGateScreen
+  const handleGoogleAuthenticated = useCallback(
+    async (session) => {
+      setAuthSession(session);
+      await handleSyncWithGoogleDrive(session);
+    },
+    [handleSyncWithGoogleDrive]
+  );
+
+  const handleReauthGoogle = useCallback(async () => {
+    const freshSession = await requestGoogleSignIn({
+      prompt: '',
+      loginHint: authSession?.user?.email || '',
+    });
+    setAuthSession(freshSession);
+    await handleSyncWithGoogleDrive(freshSession);
+  }, [authSession, handleSyncWithGoogleDrive]);
+
+  const handleSignOut = useCallback(() => {
+    revokeGoogleSession(authSession?.accessToken);
+    driveFileIdRef.current = null;
+    setAuthSession(null);
+    setDriveSyncStatus('idle');
+    setDriveSyncError('');
+  }, [authSession]);
+
+  const handleLocalPreviewBypass = useCallback(() => {
+    const devSession = {
+      isLocalPreview: true,
+      user: {
+        email: 'localhost@preview.local',
+        name: 'Helyi Előnézet',
+        givenName: 'Előnézet',
+        picture: '',
+      },
+    };
+    saveAuthSession(devSession);
+    setAuthSession(devSession);
+  }, []);
+
+  // Auto-sync once on mount if a valid Google session already exists in sessionStorage
   useEffect(() => {
-    const initialCfg = loadDriveSyncConfig();
-    if (initialCfg.webAppUrl && initialCfg.secretToken && initialCfg.autoSync) {
-      handleSyncWithDrive(initialCfg);
+    if (authSession && !authSession.isLocalPreview) {
+      if (isAuthTokenExpired(authSession)) {
+        setDriveSyncStatus('expired');
+      } else {
+        handleSyncWithGoogleDrive(authSession);
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Periodic background push (every 25s if dirty) + flush when tab/app goes to background
   useEffect(() => {
-    if (!driveConfig.webAppUrl || !driveConfig.secretToken || !driveConfig.autoSync) return;
+    if (!authSession || authSession.isLocalPreview) return;
 
     const pushIfDirty = async () => {
       if (!isDirtyForDriveRef.current || syncInFlightRef.current) return;
+      if (isAuthTokenExpired(authSession)) {
+        setDriveSyncStatus('expired');
+        return;
+      }
       syncInFlightRef.current = true;
       setDriveSyncStatus('syncing');
       try {
-        const res = await pushToDrive(driveConfig, latestFullStateRef.current);
+        const res = await pushStateToGoogleDrive(
+          authSession.accessToken,
+          latestFullStateRef.current,
+          driveFileIdRef.current
+        );
+        driveFileIdRef.current = res.fileId;
         isDirtyForDriveRef.current = false;
-        const nextCfg = { ...driveConfig, lastSyncedAt: res.lastUpdated || new Date().toISOString() };
-        saveDriveSyncConfig(nextCfg);
-        setDriveConfig(nextCfg);
+        setLastSyncedAt(res.syncedAt);
         setDriveSyncStatus('synced');
-      } catch {
-        setDriveSyncStatus('error');
+        setDriveSyncError('');
+      } catch (err) {
+        if (err?.code === 'AUTH_EXPIRED') {
+          setDriveSyncStatus('expired');
+        } else {
+          setDriveSyncStatus('error');
+        }
       } finally {
         syncInFlightRef.current = false;
       }
@@ -153,15 +229,18 @@ export default function App() {
       clearInterval(intervalId);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [driveConfig]);
+  }, [authSession]);
 
   const handleImportState = useCallback((importedData, mode = 'merge') => {
     if (mode === 'replace') {
-      const next = { ...createFreshEmptyState(), ...importedData };
+      const next = { ...createFreshEmptyState(), ...importedData, isUntouchedStarter: false };
       setState(next);
       setCollectedWords(next.collectedWordsSession || []);
     } else {
-      const merged = mergeAppStates(latestFullStateRef.current, importedData);
+      const merged = {
+        ...mergeAppStates(latestFullStateRef.current, importedData),
+        isUntouchedStarter: false,
+      };
       setState(merged);
       setCollectedWords(merged.collectedWordsSession || []);
     }
@@ -482,6 +561,16 @@ export default function App() {
 
   const showCollectorSidebar = activeTab === 'reading' || activeTab === 'writing';
 
+  // Require Google Sign-In before showing any part of the application UI
+  if (!authSession) {
+    return (
+      <AuthGateScreen
+        onAuthenticated={handleGoogleAuthenticated}
+        onLocalPreviewBypass={handleLocalPreviewBypass}
+      />
+    );
+  }
+
   return (
     <div className={`app-shell ${state.comfortMode ? 'comfort-mode' : ''}`}>
       <HeaderNav
@@ -497,7 +586,7 @@ export default function App() {
         ultraConnected={Boolean(ultraConfig.apiKey)}
         ultraModelId={ultraConfig.modelId}
         onOpenDriveSync={() => setShowDriveModal(true)}
-        driveConnected={Boolean(driveConfig.webAppUrl && driveConfig.secretToken)}
+        authSession={authSession}
         driveSyncStatus={driveSyncStatus}
         todayStats={todayStats}
         targetExamDate={state.targetExamDate}
@@ -527,7 +616,7 @@ export default function App() {
             onOpenRescue={() => setShowRescueModal(true)}
             onSetTargetExamDate={(date) => setState((p) => ({ ...p, targetExamDate: date }))}
             onResetEmptyProfile={() => {
-              const empty = createFreshEmptyState();
+              const empty = { ...createFreshEmptyState(), isUntouchedStarter: false };
               setState(empty);
               setCollectedWords([]);
             }}
@@ -634,13 +723,14 @@ export default function App() {
 
       {showDriveModal && (
         <DriveSyncModal
+          authSession={authSession}
           state={{ ...state, collectedWordsSession: collectedWords }}
           syncStatus={driveSyncStatus}
-          onSyncNow={handleSyncWithDrive}
-          onConfigUpdated={(cfg) => {
-            setDriveConfig(cfg);
-            if (!cfg.webAppUrl) setDriveSyncStatus('idle');
-          }}
+          lastSyncedAt={lastSyncedAt}
+          syncError={driveSyncError}
+          onSyncNow={() => handleSyncWithGoogleDrive()}
+          onReauthGoogle={handleReauthGoogle}
+          onSignOut={handleSignOut}
           onImportState={handleImportState}
           onClose={() => setShowDriveModal(false)}
         />
