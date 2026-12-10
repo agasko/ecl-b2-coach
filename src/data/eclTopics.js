@@ -1,0 +1,130 @@
+export const ECL_B2_TOPICS = [
+  {
+    id: 1,
+    nameHu: 'Egyén',
+    nameEn: 'The Individual',
+    subtopicsHu: ['Életmód, önkifejezés', 'Szépségápolás', 'Öltözködési trendek', 'Viselkedési szokások, illemszabályok', 'Példaképek'],
+  },
+  {
+    id: 2,
+    nameHu: 'Társas kapcsolatok',
+    nameEn: 'Social Relationships',
+    subtopicsHu: ['Ismerkedés (személyes, interneten)', 'Munkahelyi, iskolai beilleszkedés', 'Partnerkapcsolatok', 'Barátság'],
+  },
+  {
+    id: 3,
+    nameHu: 'Család',
+    nameEn: 'Family',
+    subtopicsHu: ['Együttélési formák, családmodellek', 'Szerepek a családban', 'Gyermeknevelés'],
+  },
+  {
+    id: 4,
+    nameHu: 'Lakás / lakóhely',
+    nameEn: 'Home & Living Environment',
+    subtopicsHu: ['Városi és vidéki életforma', 'Lakás-, házvásárlás, albérlet, hitel, építkezés', 'Hagyományos és alternatív lakhatási formák', 'Okosotthonok'],
+  },
+  {
+    id: 5,
+    nameHu: 'Utazás, közlekedés',
+    nameEn: 'Travel & Transport',
+    subtopicsHu: ['Egyéni vs. tömegközlekedés', 'Gépjárművezetés, közlekedési szabályok', 'Utazási formák (egyéni, csoportos, hivatalos, szervezett)', 'Utazás az EU-ban'],
+  },
+  {
+    id: 6,
+    nameHu: 'Vásárlás / üzletek',
+    nameEn: 'Shopping & Consumer Habits',
+    subtopicsHu: ['Kisboltok kontra bevásárlóközpontok', 'Tudatos vásárlás', 'Csomagküldés, házhozszállítás', 'Vásárlás hitelre, részletfizetés', 'Online vásárlás veszélyei', 'Reklám, hirdetések'],
+  },
+  {
+    id: 7,
+    nameHu: 'Kommunikáció / kapcsolattartás',
+    nameEn: 'Communication',
+    subtopicsHu: ['Generációk közötti kommunikáció', 'Konfliktuskezelés', 'Többnyelvűség', 'A nyelvtudás szerepe a kommunikációban'],
+  },
+  {
+    id: 8,
+    nameHu: 'Szolgáltatások',
+    nameEn: 'Services',
+    subtopicsHu: ['Javítás, garancia', 'Turizmus és szállás', 'Online szolgáltatások'],
+  },
+  {
+    id: 9,
+    nameHu: 'Kultúra',
+    nameEn: 'Culture',
+    subtopicsHu: ['Hagyományos könyv vs. e-könyv', 'Élőzene vs. otthoni zenehallgatás', 'A művészetek szerepe a hétköznapokban', 'Művészeti ágak, szubkultúrák', 'Hagyományőrzés'],
+  },
+  {
+    id: 10,
+    nameHu: 'Időjárás',
+    nameEn: 'Weather & Climate',
+    subtopicsHu: ['Időjárás-előrejelzés szerepe és pontossága', 'Extrém időjárás és következményei', 'Az időjárás hatása a közérzetre'],
+  },
+  {
+    id: 11,
+    nameHu: 'Egészség / betegségek',
+    nameEn: 'Health & Lifestyle',
+    subtopicsHu: ['Betegségek megelőzése és szűrése', 'Egészségügyi ellátás (kórház, szakrendelés)', 'Természetes gyógymódok vs. gyógyszerek', 'Egészséges életmód fontossága'],
+  },
+  {
+    id: 12,
+    nameHu: 'Sport',
+    nameEn: 'Sport',
+    subtopicsHu: ['Versenysport vs. amatőr sport', 'Szponzorálás a sportban', 'Extrém sportok', 'Versenysport és egészség', 'Nemzetközi sportesemények (olimpia, vb)', 'Sportközvetítések'],
+  },
+  {
+    id: 13,
+    nameHu: 'Média',
+    nameEn: 'Media & Digital Content',
+    subtopicsHu: ['Online tartalomkészítés és influenszerek', 'Hírforrások megbízhatósága', 'Reklámok', 'Valóságshow-k, celebek'],
+  },
+  {
+    id: 14,
+    nameHu: 'Hobbi és szabadidő',
+    nameEn: 'Hobbies & Leisure',
+    subtopicsHu: ['Drága hobbik', 'Egyesületek, szervezetek (sport, kulturális, szakmai)', 'Hobbi és munka', 'Újrahasznosítás mint hobbi'],
+  },
+  {
+    id: 15,
+    nameHu: 'Tanulás',
+    nameEn: 'Education & Learning',
+    subtopicsHu: ['Csereprogramok / külföldi ösztöndíjak', 'Élethosszig tartó tanulás', 'A nyelvtanulás fontossága', 'Mesterséges intelligencia az oktatásban', 'Művészeti oktatás az iskolában', 'Értékelési rendszer az iskolában', 'Oktatási rendszerek (forrás- és célnyelvi ország)'],
+  },
+  {
+    id: 16,
+    nameHu: 'Munka',
+    nameEn: 'Work & Career',
+    subtopicsHu: ['Home office vs. irodai munka', 'Munkavállalási formák (saját cég, alkalmazott, diákmunka, szezonális munka)', 'Munkavállalás az EU-ban', 'Munkanélküliség', 'Mesterséges intelligencia a munkahelyen', 'Karrierlehetőség itthon vs. külföldön'],
+  },
+  {
+    id: 17,
+    nameHu: 'Országismeret',
+    nameEn: 'Civilisation & Culture of Target Countries',
+    subtopicsHu: ['Lakosság, nemzetiségek', 'Történelmi hagyományok', 'Kulturális szokások a forrás- és célnyelvi országban', 'Nemzeti ételek, étkezési szokások', 'Jellemző termékek'],
+  },
+  {
+    id: 18,
+    nameHu: 'Közélet',
+    nameEn: 'Public Life & Civic Engagement',
+    subtopicsHu: ['Helyi közösségi kérdések (közlekedés, tisztaság, zöldterületek)', 'Közbiztonság', 'Állampolgári részvétel (választások, helyi ügyek)', 'Civil szervezetek', 'Ügyintézés személyesen és online', 'Önkéntes munka'],
+  },
+  {
+    id: 19,
+    nameHu: 'Környezetvédelem',
+    nameEn: 'Environment & Sustainability',
+    subtopicsHu: ['Környezeti problémák a lakóhelyen', 'Ember okozta környezeti változások', 'Alternatív energiaforrások', 'Energiatakarékosság otthon', 'Szelektív hulladékgyűjtés és újrahasznosítás', 'Környezettudatos vásárlás'],
+  },
+  {
+    id: 20,
+    nameHu: 'Globalizáció',
+    nameEn: 'Globalisation',
+    subtopicsHu: ['A globalizáció hatásai (egyén, társadalom, környezet)'],
+  },
+];
+
+export const UPCOMING_ECL_B2_EXAMS = [
+  { date: '2027-02-13', label: '2027. február 13. (szombat)', regWindow: '2026. dec. 14. – 2027. jan. 14.', resultDate: '2027. márc. 10.' },
+  { date: '2027-04-10', label: '2027. április 10. (szombat)', regWindow: '2027. febr. 15. – 2027. márc. 12.', resultDate: '2027. máj. 5.' },
+  { date: '2027-06-12', label: '2027. június 12. (szombat)', regWindow: '2027. ápr. 12. – 2027. máj. 13.', resultDate: '2027. júl. 12.' },
+  { date: '2027-09-25', label: '2027. szeptember 25. (szombat)', regWindow: '2027. júl. 28. – 2027. aug. 26.', resultDate: '2027. okt. 20.' },
+  { date: '2027-11-20', label: '2027. november 20. (szombat)', regWindow: '2027. szept. 19. – 2027. okt. 22.', resultDate: '2027. dec. 15.' },
+];
